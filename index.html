@@ -1,0 +1,626 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+    <title>🤖 Робот-уборщик: голос + анимация</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            font-family: system-ui, 'Segoe UI', 'Roboto', sans-serif;
+        }
+        body {
+            background: linear-gradient(145deg, #eef2f7 0%, #d9e2ec 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+            margin: 0;
+        }
+        .app {
+            max-width: 1300px;
+            width: 100%;
+            background: rgba(255,255,255,0.94);
+            backdrop-filter: blur(2px);
+            border-radius: 48px;
+            padding: 24px 28px;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.2);
+        }
+        h1 {
+            font-size: 1.8rem;
+            margin: 0 0 4px 0;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+        .sub {
+            color: #2c3e66;
+            margin-bottom: 20px;
+            border-left: 4px solid #f59e0b;
+            padding-left: 15px;
+        }
+        .split-layout {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 25px;
+            margin-bottom: 25px;
+        }
+        .map-panel {
+            flex: 2;
+            min-width: 280px;
+            background: #fef9e8;
+            border-radius: 40px;
+            padding: 20px;
+            box-shadow: 0 6px 14px rgba(0,0,0,0.05);
+        }
+        .task-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: baseline;
+            flex-wrap: wrap;
+            margin-bottom: 12px;
+        }
+        .level-badge {
+            background: #ffedd5;
+            padding: 4px 14px;
+            border-radius: 60px;
+            font-weight: bold;
+            color: #b45309;
+        }
+        canvas {
+            background: #fff7e8;
+            border-radius: 28px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+            width: 100%;
+            height: auto;
+            display: block;
+            margin: 10px 0;
+        }
+        .legend {
+            display: flex;
+            gap: 15px;
+            justify-content: center;
+            margin-top: 12px;
+            font-size: 0.75rem;
+        }
+        .algorithm-panel {
+            flex: 1.5;
+            min-width: 280px;
+            background: #f8fafc;
+            border-radius: 40px;
+            padding: 20px;
+        }
+        textarea {
+            width: 100%;
+            height: 220px;
+            font-family: 'Fira Code', monospace;
+            font-size: 0.9rem;
+            background: #fefcf5;
+            border: 2px solid #cfdfed;
+            border-radius: 24px;
+            padding: 14px;
+            resize: vertical;
+        }
+        .cmd-buttons {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin: 15px 0;
+        }
+        .cmd {
+            background: #1e3a5f;
+            color: white;
+            border: none;
+            padding: 8px 20px;
+            border-radius: 60px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: 0.1s;
+        }
+        .cmd:hover { background: #0f2b44; transform: scale(0.97);}
+        .mic-row {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 12px;
+            margin: 15px 0;
+            background: #ffffffcc;
+            border-radius: 60px;
+            padding: 5px 15px;
+        }
+        .mic-toggle {
+            background: #2c3e66;
+            border: none;
+            color: white;
+            padding: 6px 20px;
+            border-radius: 40px;
+            cursor: pointer;
+            font-weight: bold;
+        }
+        .mic-toggle.recording { background: #b91c1c; }
+        .status { font-family: monospace; font-size: 0.8rem; background: #eef2ff; padding: 4px 12px; border-radius: 32px;}
+        .simulate-btn {
+            background: #10b981;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 60px;
+            font-weight: bold;
+            font-size: 1rem;
+            cursor: pointer;
+            width: 100%;
+            margin-top: 15px;
+        }
+        .simulate-btn:disabled {
+            background: #9ca3af;
+            cursor: not-allowed;
+        }
+        .result {
+            margin-top: 12px;
+            padding: 12px;
+            background: #e6f7ec;
+            border-radius: 28px;
+            font-weight: bold;
+            text-align: center;
+        }
+        .footer {
+            font-size: 0.7rem;
+            text-align: center;
+            margin-top: 20px;
+            color: #4a627a;
+        }
+        button:active { transform: translateY(1px);}
+    </style>
+</head>
+<body>
+<div class="app">
+    <h1>🗑️ Робот-уборщик <span style="font-size: 0.9rem;">🎙️ голос + анимация</span></h1>
+    <div class="sub">Команды: <strong>вверх, вниз, влево, вправо, взять</strong> (каждая с новой строки).<br>
+    Говорите — каждое слово добавится отдельной строкой. При смене уровня алгоритм очищается.</div>
+
+    <div class="split-layout">
+        <div class="map-panel">
+            <div class="task-header">
+                <span class="level-badge" id="levelName">Уровень 1</span>
+                <button id="nextLevelBtn" style="background:#ffedd5; border:none; border-radius:40px; padding:4px 16px; cursor:pointer;">➡️ Следующий уровень</button>
+            </div>
+            <canvas id="gameCanvas" width="400" height="400" style="width:100%; aspect-ratio:1/1; background:#fff7e8;"></canvas>
+            <div class="legend">
+                <span>🟢 Робот</span> <span>⭐ Мусор</span> <span>🏁 База</span> <span>⬛ Стена</span>
+            </div>
+        </div>
+
+        <div class="algorithm-panel">
+            <label>📝 Ваш алгоритм (каждая команда с новой строки)</label>
+            <textarea id="codeArea" placeholder="вверх&#10;взять&#10;вправо&#10;вниз&#10;взять&#10;..."></textarea>
+            
+            <div class="cmd-buttons">
+                <button class="cmd" data-cmd="вверх">⬆️ вверх</button>
+                <button class="cmd" data-cmd="вниз">⬇️ вниз</button>
+                <button class="cmd" data-cmd="влево">⬅️ влево</button>
+                <button class="cmd" data-cmd="вправо">➡️ вправо</button>
+                <button class="cmd" data-cmd="взять">🖐️ взять</button>
+            </div>
+
+            <div class="mic-row">
+                <button class="mic-toggle" id="micBtn">🎙️ Начать запись</button>
+                <div class="status" id="statusMsg">⚪ Готово</div>
+                <div class="status" id="lastCmd">—</div>
+            </div>
+
+            <button class="simulate-btn" id="runBtn">🚀 ЗАПУСТИТЬ РОБОТА (пошагово)</button>
+            <div id="resultBox" class="result">Результат появится после запуска</div>
+        </div>
+    </div>
+    <div class="footer">
+        💡 Микрофон запрашивается 1 раз. Говорите команды — каждое слово с новой строки.<br>
+        🎥 При запуске робот двигается плавно и собирает мусор с анимацией.
+    </div>
+</div>
+
+<script>
+    // ---------- 10 УРОВНЕЙ (ИСПРАВЛЕНЫ 4 И 5: убраны сплошные стены, добавлены проходы) ----------
+    const LEVELS = [
+        { name: "Склад 1: Введение", w:5, h:5, walls:[], trash:[[2,2],[3,1],[0,4]], start:[0,0], base:[4,4] },
+        { name: "Склад 2: За углом", w:5, h:5, walls:[[1,2],[2,2],[3,2]], trash:[[0,2],[4,2],[2,4]], start:[0,0], base:[4,0] },
+        { name: "Склад 3: Лабиринт", w:6, h:6, walls:[[1,1],[1,2],[1,3],[2,3],[3,3],[4,3],[4,2],[4,1]], trash:[[0,4],[5,1],[3,0],[2,5]], start:[0,0], base:[5,5] },
+        // Уровень 4: была сплошная вертикальная стена по x=2 (6 клеток) – делаем проход на y=3
+        { name: "Склад 4: Два прохода", w:6, h:6, walls:[[2,0],[2,1],[2,2], [2,4],[2,5]], trash:[[0,2],[4,2],[5,4],[1,5]], start:[0,0], base:[5,0] },
+        // Уровень 5: была сплошная горизонтальная стена по y=3 (7 клеток) – делаем проход на x=3
+        { name: "Склад 5: Кольцевой маршрут", w:7, h:5, walls:[[3,0],[3,1],[3,2], [3,4]], trash:[[0,2],[6,2],[1,0],[5,4],[2,3]], start:[0,0], base:[6,0] },
+        { name: "Склад 6: Сбор в тупиках", w:5, h:5, walls:[[1,1],[2,1],[3,1],[1,3],[3,3]], trash:[[1,0],[3,0],[2,2],[1,4],[3,4]], start:[2,0], base:[2,4] },
+        { name: "Склад 7: Препятствия", w:6, h:6, walls:[[0,2],[1,2],[2,2],[4,2],[5,2],[2,4],[3,4],[4,4]], trash:[[0,0],[5,0],[5,5],[0,5],[3,1]], start:[1,1], base:[4,5] },
+        { name: "Склад 8: Много мусора", w:6, h:6, walls:[[2,2],[2,3],[3,2],[3,3]], trash:[[0,1],[1,0],[4,0],[5,1],[0,4],[1,5],[4,5],[5,4]], start:[0,0], base:[5,5] },
+        { name: "Склад 9: Змейка", w:7, h:7, walls:[[1,1],[1,2],[1,3],[1,4],[1,5],[5,1],[5,2],[5,3],[5,4],[5,5]], trash:[[0,6],[6,6],[6,0],[0,0],[3,3]], start:[3,0], base:[3,6] },
+        { name: "Склад 10: Генеральная уборка", w:8, h:8, walls:[[2,2],[2,3],[3,2],[3,3],[4,4],[4,5],[5,4],[5,5]], trash:[[0,0],[7,0],[0,7],[7,7],[2,6],[5,1],[6,3],[1,5]], start:[0,0], base:[7,7] }
+    ];
+
+    let currentLevelIdx = 0;
+    let levelData = null;
+    let canvas = document.getElementById('gameCanvas');
+    let ctx = canvas.getContext('2d');
+    let cellW, cellH;
+
+    // Состояние для анимации
+    let animRobot = { x:0, y:0 };
+    let animTrashSet = new Set();
+    let animWallsSet = new Set();
+    let animBase = null;
+    let collectedCount = 0;
+    let totalTrash = 0;
+    let isAnimating = false;
+
+    const levelNameSpan = document.getElementById('levelName');
+    const nextLevelBtn = document.getElementById('nextLevelBtn');
+    const codeArea = document.getElementById('codeArea');
+    const runBtn = document.getElementById('runBtn');
+    const resultBox = document.getElementById('resultBox');
+    const micBtn = document.getElementById('micBtn');
+    const statusMsg = document.getElementById('statusMsg');
+    const lastCmdSpan = document.getElementById('lastCmd');
+
+    // ----- Отрисовка статической карты (без анимации, для предпросмотра) -----
+    function drawStaticMap() {
+        if(!levelData) return;
+        const w = levelData.w;
+        const h = levelData.h;
+        canvas.width = 400;
+        canvas.height = 400;
+        cellW = canvas.width / w;
+        cellH = canvas.height / h;
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        // сетка
+        ctx.strokeStyle = "#ccc";
+        for(let i=0;i<=w;i++){
+            ctx.beginPath();
+            ctx.moveTo(i*cellW,0); ctx.lineTo(i*cellW,canvas.height); ctx.stroke();
+            ctx.moveTo(0,i*cellH); ctx.lineTo(canvas.width,i*cellH); ctx.stroke();
+        }
+        // стены
+        ctx.fillStyle = "#4a4e69";
+        for(let wall of (levelData.walls||[])){
+            ctx.fillRect(wall[0]*cellW, wall[1]*cellH, cellW, cellH);
+        }
+        // мусор
+        for(let t of (levelData.trash||[])){
+            ctx.fillStyle = "#facc15";
+            ctx.beginPath();
+            ctx.arc(t[0]*cellW+cellW/2, t[1]*cellH+cellH/2, cellW*0.3, 0,2*Math.PI);
+            ctx.fill();
+            ctx.fillStyle = "#000";
+            ctx.font = `${cellW*0.5}px sans-serif`;
+            ctx.fillText("⭐", t[0]*cellW+cellW*0.25, t[1]*cellH+cellH*0.75);
+        }
+        // база
+        if(levelData.base){
+            ctx.fillStyle = "#2dd4bf";
+            ctx.fillRect(levelData.base[0]*cellW, levelData.base[1]*cellH, cellW, cellH);
+            ctx.fillStyle = "#0f172a";
+            ctx.font = `${cellW*0.5}px sans-serif`;
+            ctx.fillText("🏁", levelData.base[0]*cellW+cellW*0.25, levelData.base[1]*cellH+cellH*0.75);
+        }
+        // стартовая позиция робота
+        let start = levelData.start;
+        ctx.fillStyle = "#10b981";
+        ctx.beginPath();
+        ctx.arc(start[0]*cellW+cellW/2, start[1]*cellH+cellH/2, cellW*0.35, 0,2*Math.PI);
+        ctx.fill();
+        ctx.fillStyle = "white";
+        ctx.font = `bold ${cellW*0.5}px sans-serif`;
+        ctx.fillText("🤖", start[0]*cellW+cellW*0.25, start[1]*cellH+cellH*0.75);
+    }
+
+    // Отрисовка во время анимации (по текущему состоянию)
+    function drawMapWithState(robot, trashSet, base, wallsSet) {
+        if(!levelData) return;
+        const w = levelData.w;
+        const h = levelData.h;
+        canvas.width = 400;
+        canvas.height = 400;
+        cellW = canvas.width / w;
+        cellH = canvas.height / h;
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        ctx.strokeStyle = "#ccc";
+        for(let i=0;i<=w;i++){
+            ctx.beginPath();
+            ctx.moveTo(i*cellW,0); ctx.lineTo(i*cellW,canvas.height); ctx.stroke();
+            ctx.moveTo(0,i*cellH); ctx.lineTo(canvas.width,i*cellH); ctx.stroke();
+        }
+        ctx.fillStyle = "#4a4e69";
+        for(let wall of (levelData.walls||[])){
+            ctx.fillRect(wall[0]*cellW, wall[1]*cellH, cellW, cellH);
+        }
+        for(let coord of trashSet){
+            let [x,y] = coord.split(',').map(Number);
+            ctx.fillStyle = "#facc15";
+            ctx.beginPath();
+            ctx.arc(x*cellW+cellW/2, y*cellH+cellH/2, cellW*0.3, 0,2*Math.PI);
+            ctx.fill();
+            ctx.fillStyle = "#000";
+            ctx.font = `${cellW*0.5}px sans-serif`;
+            ctx.fillText("⭐", x*cellW+cellW*0.25, y*cellH+cellH*0.75);
+        }
+        if(base){
+            ctx.fillStyle = "#2dd4bf";
+            ctx.fillRect(base.x*cellW, base.y*cellH, cellW, cellH);
+            ctx.fillStyle = "#0f172a";
+            ctx.font = `${cellW*0.5}px sans-serif`;
+            ctx.fillText("🏁", base.x*cellW+cellW*0.25, base.y*cellH+cellH*0.75);
+        }
+        ctx.fillStyle = "#10b981";
+        ctx.beginPath();
+        ctx.arc(robot.x*cellW+cellW/2, robot.y*cellH+cellH/2, cellW*0.35, 0,2*Math.PI);
+        ctx.fill();
+        ctx.fillStyle = "white";
+        ctx.font = `bold ${cellW*0.5}px sans-serif`;
+        ctx.fillText("🤖", robot.x*cellW+cellW*0.25, robot.y*cellH+cellH*0.75);
+    }
+
+    // Анимация сбора мусора
+    async function animateCollect(x, y) {
+        drawMapWithState(animRobot, animTrashSet, animBase, animWallsSet);
+        ctx.fillStyle = "#ffaa44";
+        ctx.globalAlpha = 0.7;
+        ctx.fillRect(x*cellW, y*cellH, cellW, cellH);
+        ctx.globalAlpha = 1;
+        ctx.fillStyle = "#ffcc00";
+        ctx.font = `${cellW*0.8}px sans-serif`;
+        ctx.fillText("⭐", x*cellW+cellW*0.2, y*cellH+cellH*0.8);
+        await sleep(200);
+        animTrashSet.delete(`${x},${y}`);
+        collectedCount++;
+        drawMapWithState(animRobot, animTrashSet, animBase, animWallsSet);
+        await sleep(150);
+    }
+
+    // Анимация перемещения между клетками
+    async function animateMove(fromX, fromY, toX, toY) {
+        const steps = 5;
+        for(let i=1; i<=steps; i++){
+            let t = i / steps;
+            let drawX = fromX + (toX - fromX) * t;
+            let drawY = fromY + (toY - fromY) * t;
+            drawMapWithState(animRobot, animTrashSet, animBase, animWallsSet);
+            let robX = drawX * cellW + cellW/2;
+            let robY = drawY * cellH + cellH/2;
+            ctx.fillStyle = "#10b981";
+            ctx.beginPath();
+            ctx.arc(robX, robY, cellW*0.35, 0, 2*Math.PI);
+            ctx.fill();
+            ctx.fillStyle = "white";
+            ctx.font = `bold ${cellW*0.5}px sans-serif`;
+            ctx.fillText("🤖", robX-cellW*0.2, robY+cellW*0.2);
+            await sleep(40);
+        }
+    }
+
+    function sleep(ms) { return new Promise(resolve => setTimeout(resolve, ms)); }
+
+    // Асинхронное выполнение команд с анимацией
+    async function runAnimation() {
+        if(isAnimating) {
+            resultBox.innerHTML = "⚠️ Анимация уже выполняется, подождите.";
+            return;
+        }
+        const commands = codeArea.value.split(/\r?\n/).filter(line => line.trim().length > 0);
+        if(commands.length === 0){
+            resultBox.innerHTML = "❌ Нет команд. Напишите алгоритм.";
+            return;
+        }
+        // Копируем начальное состояние уровня
+        animRobot = { x: levelData.start[0], y: levelData.start[1] };
+        animTrashSet.clear();
+        for(let t of levelData.trash) animTrashSet.add(`${t[0]},${t[1]}`);
+        animWallsSet.clear();
+        for(let w of (levelData.walls||[])) animWallsSet.add(`${w[0]},${w[1]}`);
+        animBase = levelData.base ? { x: levelData.base[0], y: levelData.base[1] } : null;
+        collectedCount = 0;
+        totalTrash = levelData.trash.length;
+        
+        isAnimating = true;
+        runBtn.disabled = true;
+        nextLevelBtn.disabled = true;
+        resultBox.innerHTML = "🚀 Робот выполняет программу...";
+        drawMapWithState(animRobot, animTrashSet, animBase, animWallsSet);
+        
+        let error = null;
+        let stepIndex = 0;
+        for(let cmd of commands){
+            stepIndex++;
+            let originalCmd = cmd.trim().toLowerCase();
+            let newX = animRobot.x, newY = animRobot.y;
+            if(originalCmd === 'вверх') newY--;
+            else if(originalCmd === 'вниз') newY++;
+            else if(originalCmd === 'влево') newX--;
+            else if(originalCmd === 'вправо') newX++;
+            else if(originalCmd === 'взять') {
+                let key = `${animRobot.x},${animRobot.y}`;
+                if(animTrashSet.has(key)){
+                    await animateCollect(animRobot.x, animRobot.y);
+                } else {
+                    // вспышка красным
+                    drawMapWithState(animRobot, animTrashSet, animBase, animWallsSet);
+                    ctx.fillStyle = "#ff8888";
+                    ctx.globalAlpha = 0.5;
+                    ctx.fillRect(animRobot.x*cellW, animRobot.y*cellH, cellW, cellH);
+                    ctx.globalAlpha = 1;
+                    await sleep(200);
+                    drawMapWithState(animRobot, animTrashSet, animBase, animWallsSet);
+                }
+                continue;
+            } else {
+                error = `Неизвестная команда: "${cmd}" (строка ${stepIndex})`;
+                break;
+            }
+            // Проверка границ и стен
+            if(newX < 0 || newX >= levelData.w || newY < 0 || newY >= levelData.h){
+                error = `Выход за границы на команде "${originalCmd}" (шаг ${stepIndex})`;
+                break;
+            }
+            if(animWallsSet.has(`${newX},${newY}`)){
+                error = `Столкновение со стеной на команде "${originalCmd}" (шаг ${stepIndex})`;
+                break;
+            }
+            await animateMove(animRobot.x, animRobot.y, newX, newY);
+            animRobot.x = newX;
+            animRobot.y = newY;
+            drawMapWithState(animRobot, animTrashSet, animBase, animWallsSet);
+            await sleep(200);
+        }
+        
+        let success = false;
+        let message = "";
+        if(error){
+            message = `❌ Ошибка: ${error}. Собрано мусора: ${collectedCount}/${totalTrash}`;
+        } else {
+            let allCollected = (collectedCount === totalTrash);
+            let onBase = (animBase && animRobot.x === animBase.x && animRobot.y === animBase.y);
+            if(allCollected && (!levelData.base || onBase)){
+                success = true;
+                message = `✅ ОТЛИЧНО! Собрано ${collectedCount}/${totalTrash} мусора и ${levelData.base ? "достигнута база!" : "алгоритм завершён!"}`;
+            } else if(allCollected){
+                message = `🎉 Весь мусор собран (${collectedCount}/${totalTrash}), но база не достигнута. (база в ${animBase.x},${animBase.y})`;
+            } else {
+                message = `⚠️ Собрано только ${collectedCount}/${totalTrash} мусора. Продолжайте улучшать алгоритм!`;
+            }
+        }
+        resultBox.innerHTML = message;
+        if(success) resultBox.style.background = "#d1fae5";
+        else resultBox.style.background = "#fee2e2";
+        
+        isAnimating = false;
+        runBtn.disabled = false;
+        nextLevelBtn.disabled = false;
+    }
+
+    // Загрузка уровня (очищает код, перерисовывает карту)
+    function loadLevel(index) {
+        if(isAnimating) {
+            resultBox.innerHTML = "Подождите, сейчас выполняется анимация.";
+            return;
+        }
+        currentLevelIdx = (index + LEVELS.length) % LEVELS.length;
+        levelData = JSON.parse(JSON.stringify(LEVELS[currentLevelIdx]));
+        levelNameSpan.innerText = `${levelData.name} (${currentLevelIdx+1}/10)`;
+        // Очищаем текстовое поле с алгоритмом
+        codeArea.value = "";
+        drawStaticMap();
+        resultBox.innerHTML = "Новый уровень. Напишите алгоритм и нажмите «Запустить робота».";
+        resultBox.style.background = "#e6f7ec";
+        lastCmdSpan.innerText = "—";
+    }
+
+    // ----- ГОЛОС: каждое слово с новой строки -----
+    let recognition = null;
+    let isRecording = false;
+
+    async function requestMic() {
+        try {
+            await navigator.mediaDevices.getUserMedia({ audio: true });
+            statusMsg.innerText = "🎤 Микрофон готов";
+            return true;
+        } catch(e) {
+            statusMsg.innerText = "❌ Нет доступа к микрофону";
+            return false;
+        }
+    }
+
+    function initSpeech() {
+        if (!('webkitSpeechRecognition' in window) && !('SpeechRecognition' in window)) {
+            statusMsg.innerText = "❌ Браузер не поддерживает распознавание";
+            return null;
+        }
+        const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+        const recog = new SpeechRecognition();
+        recog.lang = 'ru-RU';
+        recog.continuous = true;
+        recog.interimResults = false;
+
+        recog.onstart = () => {
+            if(isRecording){
+                statusMsg.innerText = "🎙️ Слушаю команды...";
+                micBtn.classList.add('recording');
+                micBtn.innerText = "⏹️ Остановить";
+            }
+        };
+        recog.onerror = (e) => {
+            if(e.error !== 'no-speech') statusMsg.innerText = `⚠️ ${e.error}`;
+        };
+        recog.onend = () => {
+            if(isRecording){
+                setTimeout(() => { if(isRecording && recognition) recognition.start(); }, 200);
+            } else {
+                micBtn.classList.remove('recording');
+                micBtn.innerText = "🎙️ Начать запись";
+                statusMsg.innerText = "⚪ Запись остановлена";
+            }
+        };
+        recog.onresult = (event) => {
+            let phrase = "";
+            for(let i=event.resultIndex; i<event.results.length; i++){
+                if(event.results[i].isFinal) phrase = event.results[i][0].transcript.trim().toLowerCase();
+            }
+            if(phrase){
+                // Разбиваем фразу на отдельные слова (по пробелам, запятым и т.п. - просто пробел)
+                let words = phrase.split(/\s+/).filter(w => w.length > 0);
+                let current = codeArea.value;
+                // Убедимся, что в конце есть перенос строки, если нужно
+                if(current.length > 0 && !current.endsWith('\n')) current += '\n';
+                // Добавляем каждое слово с новой строки
+                for(let w of words){
+                    current += w + '\n';
+                }
+                codeArea.value = current;
+                codeArea.scrollTop = codeArea.scrollHeight;
+                lastCmdSpan.innerText = `🗣️ "${words.join(', ')}"`;
+                statusMsg.innerText = "➕ Команды добавлены";
+                setTimeout(()=>{ if(isRecording) statusMsg.innerText="🎙️ Слушаю..."; else statusMsg.innerText="⚪ Готово"; }, 1000);
+            }
+        };
+        return recog;
+    }
+
+    async function toggleMic() {
+        if(!recognition) return;
+        if(isRecording){
+            isRecording = false;
+            recognition.stop();
+        } else {
+            await requestMic();
+            isRecording = true;
+            try { recognition.start(); } catch(e){ isRecording=false; statusMsg.innerText="Ошибка старта"; }
+        }
+    }
+
+    // ---- Кнопки команд (добавление с новой строки) ----
+    function addCommand(cmd) {
+        let cur = codeArea.value;
+        if(cur.length > 0 && !cur.endsWith('\n')) cur += '\n';
+        codeArea.value = cur + cmd + '\n';
+        codeArea.scrollTop = codeArea.scrollHeight;
+        lastCmdSpan.innerText = `🖱️ "${cmd}"`;
+    }
+
+    // ---- Инициализация приложения ----
+    async function init() {
+        await requestMic();
+        recognition = initSpeech();
+        if(recognition){
+            micBtn.onclick = toggleMic;
+        } else {
+            micBtn.disabled = true;
+        }
+        document.querySelectorAll('.cmd').forEach(btn => {
+            btn.addEventListener('click', () => addCommand(btn.getAttribute('data-cmd')));
+        });
+        runBtn.onclick = () => { runAnimation(); };
+        nextLevelBtn.onclick = () => { loadLevel(currentLevelIdx+1); };
+        loadLevel(0);
+    }
+
+    init();
+</script>
+</body>
+</html>
